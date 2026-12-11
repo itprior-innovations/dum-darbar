@@ -67,7 +67,7 @@ footer a{color:#8f7f68;text-decoration:none}
   #stage{position:relative;height:auto;display:flex;flex-direction:column;overflow:visible}
   /* each caption sits under the film it describes */
   #vFire{order:1}#b0{order:2}#vBuild{order:3}#b1{order:4}#vReveal{order:5}#vPlate{order:6}#b2{order:7}#dish{order:8}
-  #stage .film{position:relative;inset:auto;width:100%;height:52svh;opacity:1 !important;transition:none;display:block}
+  #stage .film{position:relative;inset:auto;width:100%;max-width:min(100%,620px);margin:0 auto;height:52svh;opacity:1 !important;transition:none;display:block}
   #stage #plateScrim{display:none}
   #stage .beat{position:relative;left:auto;top:auto;bottom:auto;transform:none;margin:0 auto 26px;opacity:1 !important;width:auto;max-width:88vw;display:block}
   #stage #dish{position:relative;left:auto;bottom:auto;margin:0 auto 36px;opacity:1 !important;max-width:88vw}
@@ -80,6 +80,28 @@ footer a{color:#8f7f68;text-decoration:none}
   .when-still{display:inline}
 }
 </style>
+<noscript><style>
+/* No script: the veil is only lifted by script, and the films never draw.
+   Show each sequence's first frame as a poster, laid out like the reduced-motion page. */
+#veil{display:none !important}
+#track{height:auto}
+#stage{position:relative;height:auto;display:flex;flex-direction:column;overflow:visible}
+#stage .film{position:relative;inset:auto;width:100%;max-width:min(100%,620px);margin:0 auto;height:52svh;opacity:1 !important;transition:none;display:block}
+#vFire{order:1;background:#0a0705 url(frames/fire/f001.webp) 50% 50%/cover no-repeat}
+#b0{order:2}
+#vBuild{order:3;background:#0a0705 url(frames/build/f001.webp) 50% 50%/cover no-repeat}
+#b1{order:4}
+#vReveal{order:5;background:#0a0705 url(frames/reveal/f001.webp) 50% 50%/cover no-repeat}
+#vPlate{order:6;background:#0a0705 url(frames/plated/f001.webp) 50% 50%/cover no-repeat}
+#b2{order:7}
+#dish{order:8}
+#stage #plateScrim{display:none}
+#stage .beat{position:relative;left:auto;top:auto;bottom:auto;transform:none;margin:0 auto 26px;opacity:1 !important;width:auto;max-width:88vw;display:block}
+#stage #dish{position:relative;left:auto;bottom:auto;margin:0 auto 36px;opacity:1 !important;max-width:88vw}
+.when-moves{display:none}
+.when-still{display:inline}
+.hint,.bar{display:none !important}
+</style></noscript>
 </head>
 <body>
 <div id="veil">firing the handi…</div>
