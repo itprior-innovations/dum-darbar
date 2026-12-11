@@ -1,8 +1,10 @@
 /* scrollcam.js — scroll-driven camera sequences, one shared engine for every site.
    Extracted from the Gruha Nirman frame-sequence player and hardened:
    - canvas frame scrub (no video seeking: works on iOS and on slow mobile networks)
-   - coarse-first loading, gaps filled after the first scroll, weak-network stride
-   - portrait/landscape frame sets when a site has both
+   - load window: a coarse skeleton of the whole film, then a fine ring around the camera,
+     so a 574-frame film never pulls 16 MB before the first scroll
+   - the last drawn frame stays on screen until its replacement is decoded: no holes
+   - small-screen frame sets and half-density playback on phones
    - readable callout steps tied to scroll progress
    - reduced-motion fallback (static frame, steps in normal flow)
    - QA hook: ?scam=0.42 pins every section to a progress for screenshots
@@ -26,7 +28,8 @@
    seq.setProgress(p);
 
    manifest.json: { "count":95, "dir":".", "prefix":"f", "ext":"webp", "width":1280, "height":720,
-                    "portrait": { "count":95, "dir":"p" } }
+                    "small": { "count":95, "dir":"s" } }
+   "small" is the lighter frame set for phones (falls back to "portrait" from older manifests).
 */
 (function () {
   'use strict';
@@ -36,13 +39,24 @@
     var m = /[?&]scam=([0-9.]+)/.exec(location.search);
     return m ? clamp(parseFloat(m[1])) : null;
   })();
-  var portraitMQ = window.matchMedia('(max-width: 840px) and (orientation: portrait)');
+  var smallMQ = window.matchMedia('(max-width: 840px)');
   var reduceMQ = window.matchMedia('(prefers-reduced-motion: reduce)');
   var net = navigator.connection || {};
   var WEAK = !!net.saveData || /(^|-)2g$/.test(net.effectiveType || '');
-  var STRIDE = WEAK ? 4 : net.effectiveType === '3g' ? 3 : 2;
+  var T3 = net.effectiveType === '3g';
 
-  function pad3(n) { return ('00' + n).slice(-3); }
+  /* Load window. Three tiers, fetched nearest-first: every frame within FINE of the camera,
+     every MIDST-th frame out to MIDR, then a SKEL stride across the whole film. The skeleton
+     is resident from the start, so a hard fling always has a frame to show and the film never
+     goes blank; the fine ring fills in wherever the camera actually stops. Frames outside the
+     window are dropped, so resident memory is bounded instead of growing to the whole film. */
+  var FINE  = WEAK ? 6  : T3 ? 8  : 12;
+  var MIDR  = WEAK ? 24 : T3 ? 40 : 60;
+  var MIDST = WEAK ? 8  : T3 ? 6  : 5;
+  var SKEL  = WEAK ? 20 : T3 ? 14 : 10;
+  var KEEP  = 1.7;    /* eviction slack, multiplied against each tier's radius */
+  var FILL_MS = 90;   /* at most one window refill per this many ms while scrolling */
+
   function padN(n, d) { var s = String(n); while (s.length < d) s = '0' + s; return s; }
 
   var ALL = [];
@@ -50,6 +64,7 @@
   /* ---------------- sequence player (one canvas, one frame folder) ---------------- */
   function Seq(canvas, manifestUrl, opts) {
     opts = opts || {};
+    this.opts = opts;
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d', { alpha: false });
     this.manifestUrl = manifestUrl;
@@ -58,15 +73,24 @@
     this.zoom = opts.zoom || 1.04;
     this.fitMode = opts.fit || null;
     this.manifest = null;
-    this.count = 0;
+    this.raw = 0;       /* frames in the set on disk */
+    this.count = 0;     /* frames this sequence plays (after the phone step) */
+    this.step = 1;
     this.imgs = [];
+    this.pending = {};
     this.loaded = 0;
+    this.fetchCount = 0;
     this.want = 0;
     this.pos = 0;
     this.target = 0;
     this.drew = false;
     this.loading = false;
     this.dirty = true;
+    this.drawn = -1;
+    this.lastImg = null;
+    this.blanks = 0;
+    this.fillCenter = -1e9;
+    this.lastFill = 0;
     var self = this;
     this.ready = new Promise(function (r) { self._resolve = r; });
     ALL.push(this);
@@ -74,14 +98,16 @@
 
   Seq.prototype.set = function () {
     var m = this.manifest || {};
-    if (portraitMQ.matches && m.portrait && m.portrait.count) return m.portrait;
+    var s = m.small && m.small.count ? m.small : (m.portrait && m.portrait.count ? m.portrait : null);
+    if (s && smallMQ.matches) return s;
     return m;
   };
 
   Seq.prototype.url = function (i) {
     var d = this.set();
     var sub = d.dir && d.dir !== '.' ? d.dir + '/' : '';
-    return this.base + sub + (d.prefix || 'f') + padN(i + 1, d.pad || 3) + '.' + (d.ext || 'webp');
+    var real = i * (this.step || 1);
+    return this.base + sub + (d.prefix || 'f') + padN(real + 1, d.pad || 3) + '.' + (d.ext || 'webp');
   };
 
   Seq.prototype.fit = function () {
@@ -101,7 +127,14 @@
       .then(function (r) { return r.json(); })
       .then(function (m) {
         self.manifest = m;
-        self.count = (portraitMQ.matches && m.portrait && m.portrait.count) ? m.portrait.count : m.count;
+        var d = self.set();
+        self.raw = d.count || m.count || 0;
+        /* Half-density playback on phones: the camera still moves frame by frame, but a
+           phone pulls half the bytes. Slow scrolling on a phone lands within one frame. */
+        var smallStep = (self.opts.stepSmall != null) ? self.opts.stepSmall
+          : (d.step && d.step.small != null) ? d.step.small : 2;
+        self.step = smallMQ.matches ? Math.max(1, smallStep) : 1;
+        self.count = Math.max(1, Math.ceil(self.raw / self.step));
         self.start();
       })
       .catch(function () { self._resolve(self); });
@@ -109,47 +142,94 @@
   };
 
   Seq.prototype.start = function () {
-    var n = this.count, stride = STRIDE, coarse = [], i;
-    for (i = 0; i < n; i += stride) coarse.push(i);
-    if (coarse[coarse.length - 1] !== n - 1) coarse.push(n - 1);
-    this.want = coarse.length;
-    this.fetch(coarse);
-    var self = this;
-    var fill = function () {
-      var rest = [];
-      for (var k = 0; k < n; k++) if (k % stride && !self.imgs[k]) rest.push(k);
-      if (rest.length) { self.want = n; self.fetch(rest); }
+    this.fillAround(Math.round(this.pos * (this.count - 1)));
+  };
+
+  /* fetch every frame worth having at this camera position, nearest first, then drop the rest */
+  Seq.prototype.fillAround = function (center) {
+    var n = this.count;
+    if (!n) return;
+    var now = Date.now();
+    if (now - this.lastFill < FILL_MS && Math.abs(center - this.fillCenter) < 12) return;
+    this.lastFill = now;
+    this.fillCenter = center;
+
+    var seen = {}, list = [];
+    var push = function (i) { if (i < 0 || i >= n || seen[i]) return; seen[i] = 1; list.push(i); };
+    /* nearest-first, and on the coarse tiers only frames on that tier's fixed lattice
+       (i % stride === 0), so evict() and the ring agree and nothing is fetched twice */
+    var ring = function (stride, radius) {
+      if (stride === 1) { for (var d = 0; d <= radius; d++) { push(center + d); if (d) push(center - d); } return; }
+      var hi = Math.min(n - 1, center + radius);
+      for (var d = 0; d <= radius; d++) {
+        var a = center + d, b = center - d;
+        if (a <= hi && a % stride === 0) push(a);
+        if (d && b >= 0 && b % stride === 0) push(b);
+      }
     };
-    if (WEAK) return;
-    var once = function () {
-      ['scroll', 'wheel', 'touchmove', 'keydown'].forEach(function (e) { removeEventListener(e, once); });
-      setTimeout(fill, 120);
-    };
-    ['scroll', 'wheel', 'touchmove', 'keydown'].forEach(function (e) {
-      addEventListener(e, once, { passive: true, once: true });
-    });
-    setTimeout(function () { if (self.loaded >= self.want) fill(); }, 2500);
+    ring(1, FINE);
+    ring(MIDST, MIDR);
+    ring(SKEL, n);
+
+    var missing = [];
+    for (var k = 0; k < list.length; k++) {
+      var i = list[k];
+      if (!this.imgs[i] && !this.pending[i]) missing.push(i);
+    }
+    this.want = list.length;
+    this.fetch(missing);
+    this.evict(center, seen);
+  };
+
+  Seq.prototype.evict = function (center, keep) {
+    var n = this.count, drop = [];
+    for (var i = 0; i < n; i++) {
+      if (!this.imgs[i]) continue;
+      if (keep[i]) continue;
+      var d = Math.abs(i - center);
+      var inFine = d <= FINE * KEEP;
+      var inMid = (i % MIDST === 0) && d <= MIDR * KEEP;
+      var inSkel = (i % SKEL === 0) || i === n - 1;
+      if (inFine || inMid || inSkel || i === this.drawn) continue;
+      drop.push(i);
+    }
+    for (var k = 0; k < drop.length; k++) this.imgs[drop[k]] = null;
   };
 
   Seq.prototype.fetch = function (list) {
     var self = this;
-    list.forEach(function (i) {
-      if (self.imgs[i]) return;
-      var im = new Image();
-      im.decoding = 'async';
-      var tries = 0;
-      im.onload = function () {
-        self.loaded++;
-        if (i === 0 || !self.drew) self.draw(self.pos);
-        if (self.loaded >= self.want) self._resolve(self);
-      };
-      im.onerror = function () {
-        if (tries++ === 0) { im.src = self.url(i).replace(/\.webp$/, '.jpg'); }
-        else { self.loaded++; }
-      };
-      im.src = self.url(i);
-      self.imgs[i] = im;
-    });
+    for (var k = 0; k < list.length; k++) {
+      (function (i) {
+        if (self.imgs[i] || self.pending[i]) return;
+        self.pending[i] = true;
+        var im = new Image();
+        var src = self.url(i);
+        var done = function () {
+          delete self.pending[i];
+          self.imgs[i] = im;
+          self.loaded++;
+          self.fetchCount++;
+          if (!self.drew || i === self.drawn) self.draw(self.pos);
+          if (self.loaded === 1) self._resolve(self);
+        };
+        var fail = function () {
+          delete self.pending[i];
+          self.loaded++;
+          if (self.loaded === 1) self._resolve(self);
+        };
+        im.onerror = function () {
+          if (!im._retry) { im._retry = 1; im.src = src.replace(/\.webp$/, '.jpg'); }
+          else fail();
+        };
+        if (im.decode) {
+          im.src = src;
+          im.decode().then(done, function () { if (im.naturalWidth) done(); });
+        } else {
+          im.onload = done;
+          im.src = src;
+        }
+      })(list[k]);
+    }
   };
 
   Seq.prototype.nearest = function (idx) {
@@ -162,23 +242,13 @@
     return -1;
   };
 
-  Seq.prototype.draw = function (p) {
-    if (!this.count) return;
-    var f = Math.round(clamp(p) * (this.count - 1));
-    var k = this.nearest(f);
-    if (k < 0) return;
-    var im = this.imgs[k];
+  Seq.prototype.blit = function (im) {
     this.fit();
     var cw = this.canvas.width, ch = this.canvas.height;
     if (!cw || !ch) return;
-    var iw = im.naturalWidth, ih = im.naturalHeight;
-    var m = this.manifest || {};
-    /* On a portrait viewport with no portrait frame set, cover-cropping a landscape frame
-       magnifies it several times and the film reads as soft. Fit the whole frame instead. */
-    /* Cover by default: a portrait crop of a landscape frame, aimed by the focal point.
-       Fit-and-blur is opt-in per sequence, only where a crop would destroy the subject. */
-    var contain = this.fitMode === 'contain';
-    if (contain) {
+    var iw = im.naturalWidth || 1, ih = im.naturalHeight || 1;
+    this.lastImg = im;
+    if (this.fitMode === 'contain') {
       /* Full-bleed look without the crop: a blurred, darkened copy of the same frame fills
          the canvas, the whole sharp frame sits on top at its own aspect. */
       var bs = Math.max(cw / iw, ch / ih) * 1.2;
@@ -187,11 +257,11 @@
       this.ctx.drawImage(im, (cw - bw) / 2, (ch - bh) / 2, bw, bh);
       try { this.ctx.filter = 'none'; } catch (e) {}
       var cs = Math.min(cw / iw, ch / ih);
-      var cwid = iw * cs, chei = ih * cs;
-      this.ctx.drawImage(im, (cw - cwid) / 2, (ch - chei) / 2, cwid, chei);
+      this.ctx.drawImage(im, (cw - iw * cs) / 2, (ch - ih * cs) / 2, iw * cs, ih * cs);
       this.drew = true;
       return;
     }
+    /* Cover by default: a portrait crop of a landscape frame, aimed by the focal point. */
     var s = Math.max(cw / iw, ch / ih) * this.zoom;
     var w = iw * s, h = ih * s;
     var fx = this.focal[0] / 100, fy = this.focal[1] / 100;
@@ -201,17 +271,37 @@
     this.drew = true;
   };
 
+  Seq.prototype.draw = function (p) {
+    if (!this.count) return;
+    var f = Math.round(clamp(p) * (this.count - 1));
+    var k = this.nearest(f);
+    if (k < 0) {
+      /* nothing decoded for this position yet: repaint the frame already on screen rather than
+         leave a cleared canvas. On a resize this is what keeps the film from flashing empty. */
+      if (this.lastImg) this.blit(this.lastImg);
+      else this.blanks++;
+      return;
+    }
+    this.drawn = k;
+    this.blit(this.imgs[k]);
+  };
+
   Seq.prototype.setProgress = function (p) {
     this.target = clamp(p);
-    if (QA != null) { this.pos = this.target; this.draw(this.pos); return; }
+    if (QA != null) { this.pos = this.target; this.draw(this.pos); this.fillAround(Math.round(this.pos * (this.count - 1))); return; }
     this.dirty = true;
+    this.fillAround(Math.round(this.target * (this.count - 1)));
   };
 
   Seq.prototype.loop = function () {
     if (reduceMQ.matches) return;
     var diff = this.target - this.pos;
     if (Math.abs(diff) > 0.0015) {
-      this.pos += diff * 0.22;
+      /* Ease while the camera drifts, track hard when it is thrown: on a fast fling the film
+         should follow the scroll instead of trailing a screenful behind it. */
+      this.pos += diff * (Math.abs(diff) > 0.02 ? 0.6 : 0.22);
+      this.draw(this.pos);
+    } else if (this.count && this.drawn !== Math.round(this.pos * (this.count - 1))) {
       this.draw(this.pos);
     }
   };
@@ -288,9 +378,10 @@
       sections.forEach(function (s) { s.seq.fit(); s.seq.draw(s.seq.pos); });
       onScroll();
     }, { passive: true });
-    portraitMQ.addEventListener('change', function () {
+    smallMQ.addEventListener('change', function () {
       sections.forEach(function (s) {
-        s.seq.imgs = []; s.seq.loaded = 0; s.seq.loading = false; s.seq.drew = false;
+        s.seq.imgs = []; s.seq.pending = {}; s.seq.loaded = 0; s.seq.loading = false;
+        s.seq.drew = false; s.seq.drawn = -1; s.seq.lastImg = null; s.seq.fillCenter = -1e9;
         s.seq.load();
       });
     });
@@ -319,6 +410,7 @@
 
   window.ScrollCam = {
     mount: boot,
+    all: ALL,
     seq: function (canvas, url, opts) { var s = new Seq(canvas, url, opts); s.load(); return s; }
   };
 })();
