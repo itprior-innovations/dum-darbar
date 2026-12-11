@@ -1,11 +1,11 @@
 {
   "assets": {
-    "index.html": "sha256:4c0e1127561d084eca220315db5ba8068ae0586d990a40e2793fc788ee11a4b9",
+    "index.html": "sha256:b4d16f65f8e076f59e00a7e03e7713258dc088b6d2013342cbd59e1ad461e43b",
     "scrollcam.js": "sha256:d25d61d76dd51fe07bffeda9609b3a21d21012b3ca6e29293a341d3e94f8f16c",
     "grain.png": "sha256:149771cd24c38ac6e2e274f44c3b0870205ccc7d07a44d9b5ae8c0e786dae64e"
   },
-  "build": 184,
-  "built_at": "2026-12-11T10:17:11+05:30",
+  "build": 185,
+  "built_at": "2026-12-11T10:27:53+05:30",
   "note": "hashes are of the files as committed here; compare against the served bytes",
   "site": "dum-darbar"
 }
