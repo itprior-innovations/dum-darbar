@@ -43,7 +43,7 @@ body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-seri
 .beat{position:absolute;left:clamp(20px,7vw,110px);width:max-content;max-width:88vw;text-align:left;pointer-events:none;opacity:0;transition:opacity .4s ease;z-index:5;isolation:isolate;padding:14px 30px 16px}
 /* the beat is type on the film, not a card: the kicker carries the standing line above it and the
    dish card is the only boxed object in the column. A soft radial keeps the words off the flames. */
-.beat:before{content:"";position:absolute;left:-30px;right:-40px;top:-26px;bottom:-30px;z-index:0;pointer-events:none;background:radial-gradient(125% 140% at 30% 45%,rgba(10,7,5,.82) 0%,rgba(10,7,5,.55) 46%,rgba(10,7,5,0) 78%)}
+.beat:before{content:"";position:absolute;left:-68%;width:236%;top:-72%;height:244%;z-index:0;pointer-events:none;background:radial-gradient(ellipse closest-side at 50% 50%,rgba(10,7,5,.85) 0%,rgba(10,7,5,.6) 58%,rgba(10,7,5,0) 100%)}
 .beat h2,.beat p{position:relative;z-index:1}
 .beat.on{opacity:1}
 .beat h2{font-size:clamp(26px,4.6vw,46px);font-weight:500;text-shadow:0 2px 18px rgba(0,0,0,.6)}
