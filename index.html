@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<script>document.documentElement.className += ' js';</script>
 <title>Dum Darbar — Fire-Sealed. Steam-Finished.</title>
 <meta name="description" content="Hyderabadi dum biryani over a real wood fire. Scroll to build the dum.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -11,7 +12,7 @@
 <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.14/dist/lenis.min.js"></script>
 <script src="scrollcam.js"></script>
 <style>
-:root{--bg:#0a0705;--ink:#f3e9dc;--dim:#b9a88f;--amber:#e8a33d}
+:root{--bg:#0a0705;--ink:#f3e9dc;--dim:#b9a88f;--amber:#e8a33d;interpolate-size:allow-keywords}
 *{margin:0;padding:0;box-sizing:border-box}
 body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;overflow-x:hidden}
 .serif{font-family:Fraunces,Georgia,serif}
@@ -30,6 +31,7 @@ body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-seri
 .hero h1{font-size:clamp(44px,9vw,96px);font-weight:500;line-height:1.02;margin:18px 0 14px}
 .hero h1 em{font-style:italic;color:var(--amber)}
 .hero p{color:var(--dim);font-size:clamp(14px,2.4vw,17px);max-width:520px;line-height:1.65}
+.col-line{display:none}
 .hint{margin-top:5vh;font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:var(--dim);animation:bob 2.2s ease-in-out infinite}
 @keyframes bob{50%{transform:translateY(7px)}}
 /* scroll film */
@@ -51,6 +53,57 @@ body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-seri
 #dish .desc{color:var(--dim);margin-top:10px;font-size:clamp(13px,1.6vw,16px);max-width:340px;line-height:1.6}
 #dish .price{font-family:Fraunces,Georgia,serif;font-size:clamp(20px,2.6vw,30px);color:var(--amber);margin-top:14px}
 .bar{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;width:120px;height:2px;background:#ffffff2e;border-radius:2px;z-index:8;box-shadow:0 0 0 2px rgba(10,7,5,.86),0 0 10px 2px rgba(10,7,5,.72)}
+/* ---------- DESKTOP: the film at its own shape, in a field ---------- */
+@media(min-width:1100px){
+  /* the field is a material, not a pattern: dark slate with a fine grain */
+  #stage{
+    --gut:34px;--gap:96px;--card:420px;
+    display:grid;grid-template-columns:auto var(--card) 1fr;column-gap:var(--gap);
+    align-items:center;padding-left:var(--gut);background:#080605;
+  }
+  #stage::before{
+    content:"";position:absolute;inset:0;z-index:0;pointer-events:none;opacity:.22;
+    background-image:url(grain.png);
+    background-size:180px 180px;
+  }
+  /* the film keeps its own 9:16 shape, flush to the same gutter as the wordmark, and
+     shrinks rather than overflowing when the column beside it needs the room */
+  #stage .film,#plateScrim{
+    position:relative;inset:auto;grid-column:1;grid-row:1;
+    height:min(100svh,900px);width:auto;aspect-ratio:9/16;
+  }
+  #stage .film{box-shadow:0 40px 120px rgba(0,0,0,.75)}
+  /* the type sits a fixed distance from the film's right edge, never centred in what is left */
+  #stage .beat,#dish{
+    position:relative;inset:auto;grid-column:2;grid-row:1;transform:none;
+    width:auto;max-width:none;align-self:center;
+  }
+  #stage .beat h2{font-size:clamp(28px,2.4vw,40px)}
+  #dish .name{font-size:clamp(30px,2.8vw,44px)}
+  #dish{border-color:rgba(232,163,61,.42)}
+  #stage .beat{border-color:rgba(232,163,61,.34)}
+  /* a card absorbs one more line of copy by growing, not popping. Chrome animates auto height
+     with interpolate-size; where that is unsupported the change is simply instant */
+  #stage .beat,#stage #dish{transition:opacity .4s ease,height .35s ease}
+  /* the standing line holds the top of the column; hero copy, nothing new */
+  /* kicker is the card's label, 40px above it, and the pair centres as one object */
+  .col-line{
+    display:block;
+    font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:#efe2cd;
+    max-width:var(--card);line-height:1.85;
+  }
+  #stage .col{grid-column:2;grid-row:1;display:grid;grid-template-columns:1fr;
+    align-content:center;gap:40px;align-self:stretch}
+  #stage .col .beat,#stage .col #dish{grid-column:1;grid-row:2;align-self:start}
+  /* every beat is the same box as the tallest card: two lines at the top, air beneath.
+     the border closes the box, so the air reads as padding rather than a hole */
+  #stage .col .beat{min-height:266px}
+  #stage .col #dish{display:flex;flex-direction:column}
+  #stage .col #dish .price{margin-top:auto}
+  /* the progress bar spans the film, not the viewport */
+  .bar{left:var(--gut);transform:none;width:min(56.25svh,506px)}
+}
+
 .bar i{display:block;height:100%;width:0;background:var(--amber);border-radius:2px}
 /* outro */
 .outro{min-height:90svh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:10vh 24px;position:relative;z-index:2;background:linear-gradient(#0a070500,#0a0705 22%)}
@@ -62,46 +115,42 @@ footer{padding:44px 24px 60px;text-align:center;color:#6f6252;font-size:11.5px;l
 footer a{color:#8f7f68;text-decoration:none}
 #veil{position:fixed;inset:0;background:var(--bg);z-index:50;display:flex;align-items:center;justify-content:center;transition:opacity .6s ease;color:var(--dim);font-size:12px;letter-spacing:.3em;text-transform:uppercase}
 
-/* ---------- REDUCED MOTION: stills in flow, no scroll film ---------- */
-@media(prefers-reduced-motion:reduce){
-  #track{height:auto}
-  #stage{position:relative;height:auto;display:flex;flex-direction:column;overflow:visible}
-  /* each caption sits under the film it describes */
-  #vFire{order:1}#b0{order:2}#vBuild{order:3}#b1{order:4}#vReveal{order:5}#vPlate{order:6}#b2{order:7}#dish{order:8}
-  #stage .film{position:relative;inset:auto;width:100%;max-width:min(100%,620px);margin:0 auto;height:52svh;opacity:1 !important;transition:none;display:block}
-  #stage #plateScrim{display:none}
-  #stage .beat{position:relative;left:auto;top:auto;bottom:auto;transform:none;margin:0 auto 26px;opacity:1 !important;width:auto;max-width:88vw;display:block}
-  #stage #dish{position:relative;left:auto;bottom:auto;margin:0 auto 36px;opacity:1 !important;max-width:88vw}
-  .hint{display:none !important}
-  .bar{display:none}
-}
+/* ---------- NO-FILM: stills in flow, no scroll film ----------
+   One source for every state that has no scroll film. body.no-film is set by the script when the
+   user prefers reduced motion; html:not(.js) is the script-off state, where nothing can add the
+   .js class the head script sets. Both states read the same rules below. */
 .when-still{display:none}
-@media(prefers-reduced-motion:reduce){
-  .when-moves{display:none}
-  .when-still{display:inline}
-}
+:is(body.no-film,html:not(.js)) #veil{display:none !important}
+:is(body.no-film,html:not(.js)) #track{height:auto}
+:is(body.no-film,html:not(.js)) #stage{position:relative;height:auto;display:flex;flex-direction:column;overflow:visible}
+:is(body.no-film,html:not(.js)) #stage .film{position:relative;inset:auto;width:100%;max-width:min(100%,620px);margin:0 auto;height:52svh;opacity:1 !important;transition:none;display:block}
+:is(body.no-film,html:not(.js)) #stage #plateScrim{display:none}
+/* the column wrapper exists only for the desktop grid; in flow it dissolves into #stage */
+:is(body.no-film,html:not(.js)) #stage .col{display:contents}
+:is(body.no-film,html:not(.js)) .col-line{display:none}
+:is(body.no-film,html:not(.js)) #stage .beat{position:relative;left:auto;top:auto;bottom:auto;transform:none;margin:0 auto 26px;opacity:1 !important;width:auto;max-width:88vw;display:block;min-height:0}
+:is(body.no-film,html:not(.js)) #stage #dish{position:relative;left:auto;bottom:auto;margin:0 auto 36px;opacity:1 !important;max-width:88vw;display:block;min-height:0}
+:is(body.no-film,html:not(.js)) #stage #dish .price{margin-top:14px}
+:is(body.no-film,html:not(.js)) .hint,:is(body.no-film,html:not(.js)) .bar{display:none !important}
+:is(body.no-film,html:not(.js)) .when-moves{display:none}
+:is(body.no-film,html:not(.js)) .when-still{display:inline}
+/* each caption sits under the film it describes */
+:is(body.no-film,html:not(.js)) #vFire{order:1}
+:is(body.no-film,html:not(.js)) #b0{order:2}
+:is(body.no-film,html:not(.js)) #vBuild{order:3}
+:is(body.no-film,html:not(.js)) #b1{order:4}
+:is(body.no-film,html:not(.js)) #vReveal{order:5}
+:is(body.no-film,html:not(.js)) #vPlate{order:6}
+:is(body.no-film,html:not(.js)) #b2{order:7}
+:is(body.no-film,html:not(.js)) #dish{order:8}
 </style>
 <noscript><style>
-/* No script: the veil is only lifted by script, and the films never draw.
-   Show each sequence's first frame as a poster, laid out like the reduced-motion page. */
-#veil{display:none !important}
-#track{height:auto}
-#stage{position:relative;height:auto;display:flex;flex-direction:column;overflow:visible}
-#stage .film{position:relative;inset:auto;width:100%;max-width:min(100%,620px);margin:0 auto;height:52svh;opacity:1 !important;transition:none;display:block}
-#vFire{order:1;background:#0a0705 url(frames/fire/f001.webp) 50% 50%/cover no-repeat}
-#b0{order:2}
-#vBuild{order:3;background:#0a0705 url(frames/build/f001.webp) 50% 50%/cover no-repeat}
-#b1{order:4}
-#vReveal{order:5;background:#0a0705 url(frames/reveal/f001.webp) 50% 50%/cover no-repeat}
-#vPlate{order:6;background:#0a0705 url(frames/plated/f001.webp) 50% 50%/cover no-repeat}
-#b2{order:7}
-#dish{order:8}
-#stage #plateScrim{display:none}
-#stage .beat{position:relative;left:auto;top:auto;bottom:auto;transform:none;margin:0 auto 26px;opacity:1 !important;width:auto;max-width:88vw;display:block}
-#stage #dish{position:relative;left:auto;bottom:auto;margin:0 auto 36px;opacity:1 !important;max-width:88vw}
-.when-moves{display:none}
-.when-still{display:inline}
-.hint,.bar{display:none !important}
+/* No script: the films never draw, so each sequence shows its first frame as a poster.
+   The flow layout itself lives in one block in the stylesheet, read through html:not(.js). */
+#vFire{background:#0a0705 url(frames/fire/f001.webp) 50% 50%/cover no-repeat}
+#vBuild{background:#0a0705 url(frames/build/f001.webp) 50% 50%/cover no-repeat}
+#vReveal{background:#0a0705 url(frames/reveal/f001.webp) 50% 50%/cover no-repeat}
+#vPlate{background:#0a0705 url(frames/plated/f001.webp) 50% 50%/cover no-repeat}
 </style></noscript>
 </head>
 <body>
@@ -127,6 +176,8 @@ footer a{color:#8f7f68;text-decoration:none}
     <canvas class="film" id="vPlate" aria-hidden="true"></canvas>
     <div id="plateScrim"></div>
 
+    <div class="col">
+    <p class="col-line">Real wood fire. Real handi.<br>Forty minutes of slow dum.</p>
     <div class="beat top" id="b0"><h2 class="serif">Real <em>wood fire</em></h2><p>The handi goes straight onto the flame</p></div>
     <div class="beat bot" id="b1"><h2 class="serif">Sealed over <em>coals</em></h2><p>Saffron, masala, aged basmati — layered and shut</p></div>
     <div class="beat top" id="b2"><h2 class="serif">Steam-<em>finished</em></h2><p>Forty minutes later, the seal breaks at your table</p></div>
@@ -134,6 +185,7 @@ footer a{color:#8f7f68;text-decoration:none}
       <div class="name serif">Chicken Dum Biryani</div>
       <div class="desc">Handi-layered aged basmati, overnight masala, saffron milk, birista. Sealed on dum over a real wood fire.</div>
       <div class="price">₹349</div>
+    </div>
     </div>
   </div>
 </div>
@@ -157,6 +209,8 @@ footer a{color:#8f7f68;text-decoration:none}
 <script>
 const $ = id => document.getElementById(id);
 const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* one flag for the no-film layout, read by the single flow block in the stylesheet */
+if (REDUCE) document.body.classList.add('no-film');
 /* Reduced motion: one still per film, laid out in flow. No scroll film, no Lenis. */
 const stillOf = p => REDUCE ? p : null;
 const films = [
