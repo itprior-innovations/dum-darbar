@@ -9,6 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.14/dist/lenis.min.js"></script>
+<script src="scrollcam.js"></script>
 <style>
 :root{--bg:#0a0705;--ink:#f3e9dc;--dim:#b9a88f;--amber:#e8a33d}
 *{margin:0;padding:0;box-sizing:border-box}
@@ -76,10 +77,10 @@ footer a{color:#8f7f68;text-decoration:none}
 
 <div id="track">
   <div id="stage">
-    <video class="film" id="vFire" muted playsinline preload="auto" data-key="fire"></video>
-    <video class="film" id="vBuild" muted playsinline preload="auto" data-key="build"></video>
-    <video class="film" id="vReveal" muted playsinline preload="auto" data-key="reveal"></video>
-    <video class="film" id="vPlate" muted playsinline preload="auto" data-key="plated"></video>
+    <canvas class="film" id="vFire" aria-hidden="true"></canvas>
+    <canvas class="film" id="vBuild" aria-hidden="true"></canvas>
+    <canvas class="film" id="vReveal" aria-hidden="true"></canvas>
+    <canvas class="film" id="vPlate" aria-hidden="true"></canvas>
     <div id="plateScrim"></div>
 
     <div class="beat top" id="b0"><h2 class="serif">Real <em>wood fire</em></h2><p>The handi goes straight onto the flame</p></div>
@@ -107,44 +108,25 @@ footer a{color:#8f7f68;text-decoration:none}
 <div class="bar"><i id="barfill"></i></div>
 
 <script>
-// media bootstrap: base64 chunks -> blob URLs (GitHub Pages binary workaround)
-const MEDIA = {fire:{n:15,mime:'video/mp4'}, build:{n:9,mime:'video/mp4'}, reveal:{n:6,mime:'video/mp4'}, plated:{n:6,mime:'video/mp4'}};
-function loadScript(src){ return new Promise(res => { const el = document.createElement('script'); el.src = src; el.onload = el.onerror = () => res(); document.head.appendChild(el); }); }
-async function bootMedia(){
-  window.DD3 = {};
-  const jobs = Object.entries(MEDIA).map(async ([key, m]) => {
-    for (let i = 0; i < m.n; i++) await loadScript(`v3c/${key}${String(i).padStart(2,'0')}.js`);
-    let b64 = ''; for (let i = 0; i < m.n; i++) b64 += window.DD3[`${key}${i}`] || '';
-    const raw = atob(b64); const B = new Uint8Array(raw.length);
-    for (let i = 0; i < raw.length; i++) B[i] = raw.charCodeAt(i);
-    const url = URL.createObjectURL(new Blob([B], {type: m.mime}));
-    const el = document.querySelector(`[data-key="${key}"]`); if (el) el.src = url;
-  });
-  await Promise.all(jobs);
-}
-bootMedia();
+/* Media now ships as frame sequences (frames/<name>/), so the base64 video bootstrap is gone. */
 </script>
 <script>
 const $ = id => document.getElementById(id);
 const films = [
-  {el: $('vFire'),   dur: 6.0, from: 0.00, to: 0.25},
-  {el: $('vBuild'),  dur: 6.0, from: 0.23, to: 0.50},
-  {el: $('vReveal'), dur: 5.005, from: 0.48, to: 0.75},
-  {el: $('vPlate'),  dur: 5.52, from: 0.73, to: 0.995},
+  {el: $('vFire'),   seq: ScrollCam.seq($('vFire'),   'frames/fire/manifest.json',   {zoom: 1.02}), from: 0.00, to: 0.25},
+  {el: $('vBuild'),  seq: ScrollCam.seq($('vBuild'),  'frames/build/manifest.json',  {zoom: 1.02}), from: 0.23, to: 0.50},
+  {el: $('vReveal'), seq: ScrollCam.seq($('vReveal'), 'frames/reveal/manifest.json', {zoom: 1.02}), from: 0.48, to: 0.75},
+  {el: $('vPlate'),  seq: ScrollCam.seq($('vPlate'),  'frames/plated/manifest.json', {zoom: 1.02}), from: 0.73, to: 0.995},
 ];
 const beats = [$('b0'), $('b1'), $('b2')];
 const bwin = [[0.02,0.21],[0.26,0.47],[0.51,0.71]];
 const track = $('track'), barfill = $('barfill'), plateScrim = $('plateScrim'), dish = $('dish');
 
 // veil: lift when all films can play
-let loaded = 0;
-films.forEach(f => {
-  const ok = () => { loaded++; if (loaded >= films.length) lift(); };
-  f.el.addEventListener('canplaythrough', ok, {once:true});
-  f.el.addEventListener('error', ok, {once:true});
-  f.el.load();
-});
-setTimeout(lift, 7000);
+const t0 = Date.now();
+const waitDrew = setInterval(() => {
+  if (films[0].seq.drew || Date.now() - t0 > 7000) { clearInterval(waitDrew); lift(); }
+}, 80);
 let lifted = false;
 function lift(){
   if (lifted) return; lifted = true;
@@ -167,10 +149,7 @@ function tick(){
 
   for (const f of films){
     const sp = Math.min(Math.max((p - f.from) / (f.to - f.from), 0), 1);
-    const target = sp * (f.dur - 0.15);
-    if (Math.abs(f.el.currentTime - target) > 0.05){
-      try { f.el.currentTime = target; } catch(e){}
-    }
+    f.seq.setProgress(sp);
     // visibility: full inside own window, fade across 0.04 overlaps
     let o = 0;
     if (p >= f.from && p <= f.to) o = 1;
