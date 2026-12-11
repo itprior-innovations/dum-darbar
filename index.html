@@ -74,6 +74,11 @@ footer a{color:#8f7f68;text-decoration:none}
   .hint{display:none !important}
   .bar{display:none}
 }
+.when-still{display:none}
+@media(prefers-reduced-motion:reduce){
+  .when-moves{display:none}
+  .when-still{display:inline}
+}
 </style>
 </head>
 <body>
@@ -87,7 +92,7 @@ footer a{color:#8f7f68;text-decoration:none}
 <section class="hero">
   <div class="kick">Hyderabadi Dum Biryani</div>
   <h1 class="serif">Fire-sealed.<br><em>Steam-finished.</em></h1>
-  <p>Real wood fire. Real handi. Forty minutes of slow dum, layered the way it has been for four hundred years. Scroll, and watch it happen.</p>
+  <p>Real wood fire. Real handi. Forty minutes of slow dum, layered the way it has been for four hundred years. <span class="when-moves">Scroll, and watch it happen.</span><span class="when-still">Four shots of the dish, in order, below.</span></p>
   <div class="hint">Scroll</div>
 </section>
 
