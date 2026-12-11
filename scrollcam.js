@@ -72,6 +72,7 @@
     this.focal = (opts.focal || '50,50').split(',').map(Number);
     this.zoom = opts.zoom || 1.04;
     this.fitMode = opts.fit || null;
+    this.still = (opts.still != null) ? clamp(opts.still) : null;
     this.manifest = null;
     this.raw = 0;       /* frames in the set on disk */
     this.count = 0;     /* frames this sequence plays (after the phone step) */
@@ -142,6 +143,15 @@
   };
 
   Seq.prototype.start = function () {
+    if (this.still != null) {
+      /* reduced motion: one frame, one request, nothing else */
+      var i = Math.round(this.still * (this.count - 1));
+      this.want = 1;
+      this.pos = this.still;
+      this.target = this.still;
+      this.fetch([i]);
+      return;
+    }
     this.fillAround(Math.round(this.pos * (this.count - 1)));
   };
 
@@ -209,7 +219,7 @@
           self.imgs[i] = im;
           self.loaded++;
           self.fetchCount++;
-          if (!self.drew || i === self.drawn) self.draw(self.pos);
+          if (self.still != null || !self.drew || i === self.drawn) self.draw(self.still != null ? self.still : self.pos);
           if (self.loaded === 1) self._resolve(self);
         };
         var fail = function () {
@@ -287,6 +297,7 @@
   };
 
   Seq.prototype.setProgress = function (p) {
+    if (this.still != null) return;
     this.target = clamp(p);
     if (QA != null) { this.pos = this.target; this.draw(this.pos); this.fillAround(Math.round(this.pos * (this.count - 1))); return; }
     this.dirty = true;
@@ -294,7 +305,7 @@
   };
 
   Seq.prototype.loop = function () {
-    if (reduceMQ.matches) return;
+    if (reduceMQ.matches || this.still != null) return;
     var diff = this.target - this.pos;
     if (Math.abs(diff) > 0.0015) {
       /* Ease while the camera drifts, track hard when it is thrown: on a fast fling the film
@@ -312,9 +323,11 @@
     this.canvas = root.querySelector('.scam-canvas');
     this.steps = [].slice.call(root.querySelectorAll('.scam-step'));
     this.rail = [].slice.call(root.querySelectorAll('.scam-rail i'));
+    var stillAttr = root.getAttribute('data-still');
     this.seq = new Seq(this.canvas, root.getAttribute('data-frames'), {
       focal: root.getAttribute('data-focal') || '50,50',
-      zoom: parseFloat(root.getAttribute('data-zoom') || '1.04')
+      zoom: parseFloat(root.getAttribute('data-zoom') || '1.04'),
+      still: stillAttr != null ? parseFloat(stillAttr) : null
     });
     this.active = -1;
   }
@@ -351,7 +364,7 @@
     sections.forEach(function (s) {
       if (staticMode) {
         s.root.classList.add('scam-static');
-        s.seq.load().then(function () { s.seq.setProgress(0.35); });
+        s.seq.load().then(function () { if (s.seq.still == null) s.seq.setProgress(0.35); });
         s.steps.forEach(function (st) { st.classList.add('is-on'); });
       } else {
         s.seq.load();
