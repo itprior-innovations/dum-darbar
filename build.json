@@ -1,0 +1,10 @@
+{
+  "assets": {
+    "index.html": "sha256:c82edb4aa964b78a82fc04b97f7d3eaa6e1a3ffb87d197244c16014728e78f00",
+    "scrollcam.js": "sha256:d25d61d76dd51fe07bffeda9609b3a21d21012b3ca6e29293a341d3e94f8f16c"
+  },
+  "build": 181,
+  "built_at": "2026-12-11T08:30:26+05:30",
+  "note": "hashes are of the files as committed here; compare against the served bytes",
+  "site": "dum-darbar"
+}
