@@ -40,7 +40,11 @@ body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-seri
 .film{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .18s linear;pointer-events:none}
 #plateScrim{position:absolute;inset:0;opacity:0;pointer-events:none;z-index:4;background:linear-gradient(to top,rgba(10,7,5,.9) 0%,rgba(10,7,5,.42) 42%,rgba(10,7,5,.18) 66%,rgba(10,7,5,.05))}
 /* beats */
-.beat{position:absolute;left:clamp(20px,7vw,110px);width:max-content;max-width:88vw;text-align:left;pointer-events:none;opacity:0;transition:opacity .4s ease;z-index:5;padding:14px 30px 16px;border-radius:20px;background:rgba(10,7,5,.68);border:1px solid rgba(232,163,61,.2);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.beat{position:absolute;left:clamp(20px,7vw,110px);width:max-content;max-width:88vw;text-align:left;pointer-events:none;opacity:0;transition:opacity .4s ease;z-index:5;isolation:isolate;padding:14px 30px 16px}
+/* the beat is type on the film, not a card: the kicker carries the standing line above it and the
+   dish card is the only boxed object in the column. A soft radial keeps the words off the flames. */
+.beat:before{content:"";position:absolute;left:-30px;right:-40px;top:-26px;bottom:-30px;z-index:0;pointer-events:none;background:radial-gradient(125% 140% at 30% 45%,rgba(10,7,5,.82) 0%,rgba(10,7,5,.55) 46%,rgba(10,7,5,0) 78%)}
+.beat h2,.beat p{position:relative;z-index:1}
 .beat.on{opacity:1}
 .beat h2{font-size:clamp(26px,4.6vw,46px);font-weight:500;text-shadow:0 2px 18px rgba(0,0,0,.6)}
 .beat h2 em{font-style:italic;color:var(--amber)}
@@ -97,7 +101,7 @@ body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-seri
   #stage .col .beat,#stage .col #dish{grid-column:1;grid-row:2;align-self:start}
   /* every beat is the same box as the tallest card: two lines at the top, air beneath.
      the border closes the box, so the air reads as padding rather than a hole */
-  #stage .col .beat{min-height:266px}
+  #stage .col .beat{min-height:0}
   #stage .col #dish{display:flex;flex-direction:column}
   #stage .col #dish .price{margin-top:auto}
   /* the progress bar spans the film, not the viewport */
