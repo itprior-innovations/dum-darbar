@@ -104,6 +104,18 @@ body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-seri
   #stage .col .beat{min-height:0}
   #stage .col #dish{display:flex;flex-direction:column}
   #stage .col #dish .price{margin-top:auto}
+  /* the dish card is a plate that comes out of the film's right edge, not a box floating
+     beside it: the film sits above the plate's left edge and the plate's type stays on the
+     column line, so the film and the dish read as one object on the field */
+  html.js body:not(.no-film) #stage .film{z-index:2}
+  html.js body:not(.no-film) #stage .col #dish{
+    z-index:1;
+    margin-left:calc(-1 * (var(--gap) + 64px));
+    width:calc(var(--card) + var(--gap) + 64px);
+    padding-left:calc(var(--gap) + 64px);
+    border-left:0;border-radius:0 20px 20px 0;
+    background:linear-gradient(to right,rgba(20,13,8,.97),rgba(13,8,5,.97));
+  }
   /* the progress bar spans the film, not the viewport */
   .bar{left:var(--gut);transform:none;width:min(56.25svh,506px)}
 }
